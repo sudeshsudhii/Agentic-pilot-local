@@ -94,7 +94,7 @@ async def test_plan_action_node_with_retrieved_knowledge(mock_retrieval_chunks):
         "status": "running",
     }
 
-    with patch("backend.agent.nodes.OllamaGateway.complete_structured") as mock_llm:
+    with patch("backend.llm.gateway.OllamaGateway.complete_structured") as mock_llm:
         mock_llm.return_value = PlannedAction(action_type="click", element_id="btn_auth", reasoning="Followed SOP")
         result = await plan_action_node(state)
 
@@ -127,6 +127,7 @@ async def test_execute_action_attaches_knowledge_provenance(tmp_path: Path, mock
     mock_p = AsyncMock()
     mock_p.screenshot.return_value = b"\x89PNG\r\n\x1a\nfake_image_bytes"
     mock_p.url = "https://example.com"
+    mock_p.viewport_size = None
 
     with patch("backend.agent.nodes.evidence_manager", evidence_mgr), \
          patch("backend.agent.nodes._get_task_page") as mock_page, \

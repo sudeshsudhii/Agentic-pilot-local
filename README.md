@@ -26,9 +26,9 @@
 Modern web agents often suffer from **premature completion hallucination**—declaring a task "finished" simply because a page was loaded or an unverified click occurred. Agentic Pilot solves this by enforcing an **evidence-driven execution model**: *every action must produce verifiable environmental proof before the system transitions to the next step or marks a task complete.*
 
 ### Why Local-First AI?
-- **Zero Credential Leakage**: Web logins, session cookies, and private form data never leave your local environment or traverse third-party cloud LLM providers.
-- **Cost & Rate Determinism**: Eliminates recurring API token costs and rate-limiting during complex, multi-step browser loops.
-- **Offline & Air-Gapped Operation**: LLM reasoning, visual grounding, vector memory, and browser execution run entirely on local silicon.
+- **Configurable Inference Privacy**: With `LLM_PROVIDER=ollama`, prompts and page context stay on-device. Claude provider modes send prompts and selected page context to Anthropic; browser cookies are not sent as API credentials.
+- **Local Cost & Availability**: Ollama avoids API token costs and provider rate limits once the required models are installed.
+- **Offline Operation**: Ollama inference, vector memory, and browser execution can run locally after required model assets are installed. Cloud provider modes require network access.
 
 ### How It Works
 Agentic Pilot combines **LangGraph state machine orchestration**, **Playwright Chromium browser automation**, and **local model routing (Qwen, Moondream, DeepSeek)**. By coupling DOM-first semantic heuristics with visual screenshot fallback, deterministic verification gates, and real-time execution observability, Agentic Pilot executes complex workflows reliably without blind assumptions.

@@ -179,7 +179,7 @@ async def run_baseline_profile_audit() -> dict[str, Any]:
     test_task_id = f"audit_{int(time.time())}"
     await database.create_task(test_task_id, "Audit task", None)
     await database.add_event(test_task_id, "AUDIT_EVENT", "Profiling DB write")
-    task_row = await database.get_task(test_task_id)
+    await database.get_task(test_task_id)
     db_duration = (time.perf_counter() - t0) * 1000
     profiler.record("database_roundtrip", db_duration, task_id=test_task_id)
     audit_results["database_roundtrip_ms"] = round(db_duration, 2)

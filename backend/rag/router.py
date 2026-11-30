@@ -8,9 +8,7 @@ from typing import Any
 from backend.agent.state import AgentState
 from backend.config import get_config
 from backend.memory.provider import memory_manager
-from backend.rag.models import RetrievalResult, RetrievedChunk
 from backend.rag.retriever import KnowledgeRetriever, knowledge_retriever
-from backend.rag.security import format_untrusted_knowledge_context
 from backend.telemetry.tracer import tracer
 
 logger = logging.getLogger("pilot.rag.router")

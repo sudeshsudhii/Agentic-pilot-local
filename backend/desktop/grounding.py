@@ -10,11 +10,9 @@ Resolves a target element using an escalation chain:
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import time
 
-from backend.desktop.models import DesktopAction, DesktopActionType, DesktopElement, DesktopObservation
+from backend.desktop.models import DesktopAction, DesktopElement, DesktopObservation
 from backend.desktop.uia import uia_manager
 
 logger = logging.getLogger("pilot.desktop.grounding")

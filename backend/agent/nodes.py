@@ -6,11 +6,9 @@ import asyncio
 import json
 import logging
 import time
-import traceback
 import uuid
 from datetime import UTC, datetime
 import re
-from urllib.parse import quote_plus, unquote_plus
 
 from backend.agent.prompts import INTENT_SYSTEM_PROMPT, ACTION_PLANNING_SYSTEM_PROMPT, TASK_DECOMPOSITION_PROMPT
 from backend.agent.state import AgentState
@@ -19,8 +17,15 @@ from backend.browser.pool import browser_pool
 from backend.config import get_config
 from backend.db.database import database
 from backend.evidence.manager import ExecutionRecord, evidence_manager
-from backend.llm.gateway import OllamaGateway, get_llm_provider
-from backend.llm.parser import ParsedIntent, PlannedAction, TaskPlan, TaskStep
+from backend.llm.gateway import get_llm_provider
+from backend.llm.parser import (
+    ActionManifest,
+    InteractiveElement,
+    ParsedIntent,
+    PlannedAction,
+    TaskPlan,
+    TaskStep,
+)
 from backend.llm.router import model_router
 from backend.plugins.runtime import plugin_registry
 from backend.rag.router import context_router
@@ -339,10 +344,19 @@ async def risk_check_node(state: AgentState) -> dict:
         logger.error("NODE=risk_check FAILED task_id=%s reason=no_parsed_intent", task_id)
         return {"status": "failed", "error": "No parsed intent available."}
 
-    needs_approval = requires_approval(intent) and not state.get("approved")
+    plugin = plugin_registry.get(state.get("plugin_id") or "")
+    plugin_risk = plugin.get_risk_level(intent.action) if plugin else None
+    risk_rank = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+    effective_risk = max(
+        (intent.risk_level, plugin_risk or intent.risk_level),
+        key=lambda level: risk_rank.get(level.lower(), 1),
+    )
+    needs_approval = (
+        requires_approval(intent) or effective_risk.lower() in {"high", "critical"}
+    ) and not state.get("approved")
     logger.info(
         "NODE=risk_check task_id=%s risk_level=%s needs_approval=%s",
-        task_id, intent.risk_level, needs_approval,
+        task_id, effective_risk, needs_approval,
     )
     if not needs_approval:
         return {"status": "running"}
@@ -350,11 +364,49 @@ async def risk_check_node(state: AgentState) -> dict:
     await database.create_approval(
         approval_id=approval_id,
         task_id=state["task_id"],
-        risk_level=intent.risk_level,
-        prompt=build_approval_prompt(intent),
+        risk_level=effective_risk,
+        prompt=build_approval_prompt(intent.model_copy(update={"risk_level": effective_risk})),
     )
     logger.info("NODE=risk_check APPROVAL_REQUIRED task_id=%s approval_id=%s", task_id, approval_id)
     return {"status": "waiting_approval", "approval_id": approval_id}
+
+
+async def execute_plugin_node(state: AgentState) -> dict:
+    """Run a selected plugin only after the risk gate has accepted the task."""
+
+    plugin_id = state.get("plugin_id")
+    intent = state.get("parsed_intent")
+    plugin = plugin_registry.get(plugin_id or "")
+    if plugin is None or intent is None:
+        return {"status": "failed", "error": "Selected plugin or parsed intent is unavailable."}
+
+    result = await plugin.execute(intent)
+    await database.add_event(
+        state["task_id"],
+        "PLUGIN_EXECUTED",
+        result.message,
+        {
+            "plugin_id": plugin_id,
+            "success": result.success,
+            "requires_approval": result.requires_approval,
+        },
+    )
+    if not result.success:
+        return {
+            "status": "failed",
+            "error": result.message,
+            "result": {"success": False, "plugin_id": plugin_id, "message": result.message},
+        }
+
+    return {
+        "status": "completed",
+        "result": {
+            "success": True,
+            "plugin_id": plugin_id,
+            "message": result.message,
+            "data": result.data,
+        },
+    }
 
 
 async def auth_check_node(state: AgentState) -> dict:
@@ -1380,6 +1432,23 @@ async def verify_node(state: AgentState) -> dict:
             "blocked_reason": state.get("blocked_reason") or "CAPTCHA / bot verification detected",
         }
 
+    # Handle known execution errors before touching the browser; it may already
+    # be unavailable precisely because the action failed.
+    if state.get("error"):
+        if "VISION_UNAVAILABLE" in str(state.get("error")):
+            logger.error("[TASK]\nstep=%d/%d\ncompleted=false\nreason=VISION_UNAVAILABLE", cur_step_idx, total_steps)
+            return {"status": "failed", "error": "VISION_UNAVAILABLE", "vision_status": "Unavailable"}
+
+        if "Verification failed" in state.get("error", ""):
+            logger.error("[TASK]\nstep=%d/%d\ncompleted=false\nreason=Verification failed", cur_step_idx, total_steps)
+            return {"status": "failed", "error": state["error"]}
+
+        if state.get("retry_count", 0) < 3:
+            return {"retry_count": state.get("retry_count", 0) + 1, "status": "running"}
+
+        logger.error("[TASK]\nstep=%d/%d\ncompleted=false\nreason=Max retries exceeded", cur_step_idx, total_steps)
+        return {"status": "failed", "error": f"Max retries exceeded: {state['error']}"}
+
     # Check page for CAPTCHA
     page = await _get_task_page(state)
     executor = PlaywrightExecutor()
@@ -1407,22 +1476,6 @@ async def verify_node(state: AgentState) -> dict:
             "blocked_reason": "CAPTCHA / bot verification detected",
             "recovery_options": ["manual_captcha", "safe_search_fallback"],
         }
-
-    # Check for hard execution error
-    if state.get("error"):
-        if "VISION_UNAVAILABLE" in str(state.get("error")):
-            logger.error("[TASK]\nstep=%d/%d\ncompleted=false\nreason=VISION_UNAVAILABLE", cur_step_idx, total_steps)
-            return {"status": "failed", "error": "VISION_UNAVAILABLE", "vision_status": "Unavailable"}
-
-        if "Verification failed" in state.get("error", ""):
-            logger.error("[TASK]\nstep=%d/%d\ncompleted=false\nreason=Verification failed", cur_step_idx, total_steps)
-            return {"status": "failed", "error": state["error"]}
-
-        if state["retry_count"] < 3:
-            return {"retry_count": state["retry_count"] + 1, "status": "running"}
-        else:
-            logger.error("[TASK]\nstep=%d/%d\ncompleted=false\nreason=Max retries exceeded", cur_step_idx, total_steps)
-            return {"status": "failed", "error": f"Max retries exceeded: {state['error']}"}
 
     if action and action.action_type == "need_help":
         if "VISION_UNAVAILABLE" in str(action.reasoning):
@@ -1644,7 +1697,7 @@ async def complete_node(state: AgentState) -> dict:
 
     # CRITICAL GATE: Refuse to persist "completed" if navigation was required but not proven
     intent = state.get("parsed_intent")
-    requires_nav = intent and intent.site and intent.site != "unknown"
+    requires_nav = intent and intent.site and intent.site != "unknown" and not state.get("plugin_id")
     if final_status == "completed" and requires_nav and not state.get("navigation_succeeded"):
         logger.error(
             f"NODE=complete_node COMPLETION_DOWNGRADED=True "
@@ -1706,7 +1759,9 @@ async def complete_node(state: AgentState) -> dict:
             logger.warning("NODE=complete_node MEMORY_STORE_FAILED task_id=%s error=%s", state["task_id"], mem_err)
 
     # Browser lifecycle: retain on success or blocked (so user can complete verification), release on failure
-    if (final_status == "completed" and config.keep_browser_open) or final_status == "blocked":
+    if not state.get("plugin_id") and (
+        (final_status == "completed" and config.keep_browser_open) or final_status == "blocked"
+    ):
         # Keep the browser open for user inspection or manual CAPTCHA solving
         await browser_pool.retain_task_context(state["task_id"], state.get("session_id"))
         if final_status == "blocked":

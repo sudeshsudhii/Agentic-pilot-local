@@ -12,7 +12,6 @@ Analyzes natural language tasks, parsed intents, and environment context to esta
 from __future__ import annotations
 
 import logging
-from typing import Any
 from pydantic import BaseModel, Field
 
 from backend.llm.registry import ModelCapability, ModelRole

@@ -102,7 +102,7 @@ class RecoveryEngine:
             "transient": f"Transient network/timeout error during {action_type}. May succeed on retry.",
             "element_not_found": f"Target element could not be located for {action_type}. Selector may be stale.",
             "verification_failed": f"Action {action_type} executed but verification of result failed.",
-            "navigation_failed": f"Navigation to target site failed. DNS or connectivity issue.",
+            "navigation_failed": "Navigation to target site failed. DNS or connectivity issue.",
             "vision_needed": f"DOM-based element finding failed for {action_type}. Vision model may help.",
             "llm_failure": f"LLM could not produce valid structured response for {action_type}.",
             "unknown": f"Unclassified failure during {action_type}: {safe_error[:100]}",

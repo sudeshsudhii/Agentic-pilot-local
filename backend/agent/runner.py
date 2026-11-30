@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote_plus
@@ -11,9 +10,7 @@ import uuid
 
 from backend.config import PilotConfig, get_config
 from backend.db.database import Database
-from backend.llm.parser import ParsedIntent
 from backend.plugins.runtime import plugin_registry
-from backend.security.approval import build_approval_prompt, requires_approval
 from backend.evidence.manager import evidence_manager
 
 logger = logging.getLogger("pilot.agent.runner")
@@ -149,7 +146,6 @@ class TaskRunner:
         from backend.agent.checkpoint import checkpoint_manager
         from backend.agent.nodes import extract_clean_search_query
         from backend.browser.pool import browser_pool
-        from urllib.parse import quote_plus
 
         clean_query = extract_clean_search_query(task.input_text, default="search query")
         fallback_url = (
@@ -329,7 +325,10 @@ class TaskRunner:
                 await self.db.add_event(task_id, "approval_required", "Human approval required", {"approval_id": final_state.get("approval_id")})
             else:
                 from backend.memory.provider import memory_manager
-                await memory_manager.summarize_task(task_id, final_state.get("result") or {}, input_text)
+                try:
+                    await memory_manager.summarize_task(task_id, final_state.get("result") or {}, input_text)
+                except Exception:
+                    logger.exception("RUNNER memory_summarization_failed task_id=%s", task_id)
                 
                 if final_state.get("status") == "completed":
                     checkpoint_manager.clear_checkpoint(task_id)

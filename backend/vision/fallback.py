@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import logging
+
 from pydantic import BaseModel, Field
 
+from backend.config import get_config
 from backend.llm.gateway import OllamaGateway, get_llm_provider
-from backend.llm.router import model_router
 
 
 VISION_PLANNING_SYSTEM_PROMPT = """
@@ -28,10 +31,6 @@ class VisionAction(BaseModel):
     y_percent: float | None = Field(default=None, description="Relative Y coordinate (0.0-1.0) to click")
     reasoning: str = Field(description="Why this action was chosen")
 
-
-import hashlib
-import logging
-from backend.config import get_config
 
 logger = logging.getLogger("pilot.vision.fallback")
 

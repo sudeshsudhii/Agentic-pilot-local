@@ -126,6 +126,17 @@ def make_test_state(**kwargs) -> dict:
     return default_state
 
 
+def make_mock_page():
+    """Keep Playwright's locator factory synchronous in async page mocks."""
+    page = AsyncMock()
+    locator = MagicMock()
+    locator.inner_text = AsyncMock(return_value="")
+    locator.input_value = AsyncMock(return_value="")
+    locator.count = AsyncMock(return_value=0)
+    page.locator = MagicMock(return_value=locator)
+    return page
+
+
 def make_sample_manifest() -> ActionManifest:
     """Create sample ActionManifest modeled after vault.example.com."""
     return ActionManifest(
@@ -169,7 +180,7 @@ def make_sample_manifest() -> ActionManifest:
 @pytest.mark.asyncio
 async def test_1_successful_navigation_transitions_to_observation():
     """Successful navigation marks action succeeded and emits ACTION_RESULT & PAGE_READY."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "about:blank"
     mock_page.wait_for_load_state = AsyncMock()
 
@@ -207,7 +218,7 @@ async def test_1_successful_navigation_transitions_to_observation():
 @pytest.mark.asyncio
 async def test_2_navigation_is_not_repeated_indefinitely():
     """When already at target URL with navigation_succeeded, navigation is skipped."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
 
     state = make_test_state(
@@ -228,7 +239,7 @@ async def test_2_navigation_is_not_repeated_indefinitely():
     # Loop protection in plan_action_node
     manifest = make_sample_manifest()
     state["action_manifest"] = manifest
-    with patch("backend.agent.nodes.OllamaGateway.complete_structured", AsyncMock(return_value=PlannedAction(action_type="navigate", url="https://vault.example.com", reasoning="Navigate again"))):
+    with patch("backend.llm.gateway.OllamaGateway.complete_structured", AsyncMock(return_value=PlannedAction(action_type="navigate", url="https://vault.example.com", reasoning="Navigate again"))):
         plan_res = await plan_action_node(state)
         # Action must NOT remain navigate to target
         assert plan_res["planned_action"].action_type != "navigate"
@@ -252,7 +263,7 @@ def test_3_input_field_is_identified():
 @pytest.mark.asyncio
 async def test_4_type_text_executes():
     """type_text executes on target element and respects do not submit instruction."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
     mock_page.evaluate = AsyncMock(return_value="hii i am agentic ai powered by local llm qwen")
 
@@ -298,7 +309,7 @@ async def test_4_type_text_executes():
 @pytest.mark.asyncio
 async def test_5_screenshot_is_captured_after_typing():
     """Post-action screenshot and DOM observation are captured after typing."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
     mock_page.evaluate = AsyncMock(return_value="hii i am agentic ai powered by local llm qwen")
 
@@ -335,7 +346,7 @@ async def test_5_screenshot_is_captured_after_typing():
 @pytest.mark.asyncio
 async def test_6_exact_text_verification_succeeds():
     """When exact requested text is present in the DOM input, verification passes."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
     mock_page.title = AsyncMock(return_value="Control Plane")
     # Simulate page evaluate returning input values containing the exact text
@@ -360,7 +371,7 @@ async def test_6_exact_text_verification_succeeds():
 @pytest.mark.asyncio
 async def test_7_task_completes_only_after_verification():
     """verify_node transitions status to completed only when exact text is verified."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
     mock_page.title = AsyncMock(return_value="Control Plane")
     mock_page.evaluate = AsyncMock(return_value=["hii i am agentic ai powered by local llm qwen"])
@@ -388,7 +399,7 @@ async def test_7_task_completes_only_after_verification():
 @pytest.mark.asyncio
 async def test_8_task_does_not_complete_after_navigation_alone():
     """Reaching target URL without typing the required text rejects completion."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
     mock_page.title = AsyncMock(return_value="Control Plane")
     # Empty inputs on landing
@@ -413,7 +424,7 @@ async def test_8_task_does_not_complete_after_navigation_alone():
 @pytest.mark.asyncio
 async def test_9_task_does_not_complete_after_type_text_alone():
     """Even if type_text returned success, if DOM verification fails, task remains running."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
     mock_page.title = AsyncMock(return_value="Control Plane")
     # DOM evaluation returns mismatched text
@@ -441,13 +452,13 @@ async def test_9_task_does_not_complete_after_type_text_alone():
 @pytest.mark.asyncio
 async def test_10_vision_invocation_is_separately_verified_from_screenshot_capture():
     """Taking a screenshot does not falsely report vision_called = True."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://vault.example.com/"
 
     manifest = make_sample_manifest()
     # Case A: DOM identification succeeds deterministically -> Vision is NOT called
     state = make_test_state(action_manifest=manifest)
-    with patch("backend.agent.nodes.OllamaGateway.complete_structured", AsyncMock(return_value=PlannedAction(action_type="need_help", reasoning="Ambiguous"))):
+    with patch("backend.llm.gateway.OllamaGateway.complete_structured", AsyncMock(return_value=PlannedAction(action_type="need_help", reasoning="Ambiguous"))):
         plan_res = await plan_action_node(state)
         # Because pilot-el-10 was identified via DOM heuristics, vision_called is False
         assert plan_res.get("vision_called") is False
@@ -461,7 +472,7 @@ async def test_10_vision_invocation_is_separately_verified_from_screenshot_captu
     mock_executor = MagicMock()
     mock_executor.get_screenshot_with_dimensions = AsyncMock(return_value=(b"screenshot", 1280, 800))
 
-    with patch("backend.agent.nodes.OllamaGateway.complete_structured", AsyncMock(return_value=PlannedAction(action_type="need_help", reasoning="need_help"))), \
+    with patch("backend.llm.gateway.OllamaGateway.complete_structured", AsyncMock(return_value=PlannedAction(action_type="need_help", reasoning="need_help"))), \
          patch("backend.agent.nodes._get_task_page", AsyncMock(return_value=mock_page)), \
          patch("backend.agent.nodes.PlaywrightExecutor", return_value=mock_executor), \
          patch("backend.vision.provider.vision_provider.plan_action", AsyncMock(return_value=mock_vision_action)):

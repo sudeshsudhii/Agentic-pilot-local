@@ -26,6 +26,7 @@ def build_graph():
     # ─── Shared Nodes ───────────────────────────────────────────────
     graph.add_node("parse_intent", nodes.parse_intent_node)
     graph.add_node("risk_check", nodes.risk_check_node)
+    graph.add_node("execute_plugin", nodes.execute_plugin_node)
     graph.add_node("environment_resolver", desktop_nodes.environment_resolver_node)
 
     # ─── Browser-Specific Nodes (unchanged) ─────────────────────────
@@ -61,9 +62,12 @@ def build_graph():
     def risk_router(state: AgentState) -> str:
         if state.get("status") == "waiting_approval":
             return "complete"
+        if state.get("plugin_id"):
+            return "execute_plugin"
         return "environment_resolver"
 
     graph.add_conditional_edges("risk_check", risk_router)
+    graph.add_edge("execute_plugin", "complete")
 
     # ─── environment_resolver routing (Environment & Step Aware) ───
     def environment_router(state: AgentState) -> str:

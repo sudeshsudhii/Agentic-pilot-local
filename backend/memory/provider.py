@@ -6,7 +6,6 @@ import json
 import uuid
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
-from typing import Any
 
 import chromadb
 from pydantic import BaseModel

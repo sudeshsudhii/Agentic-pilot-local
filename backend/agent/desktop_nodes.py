@@ -15,14 +15,13 @@ from datetime import UTC, datetime
 
 from backend.agent.desktop_prompts import (
     DESKTOP_ACTION_PLANNING_PROMPT,
-    DESKTOP_TASK_DECOMPOSITION_PROMPT,
 )
-from backend.agent.environment import EnvironmentType, classify_environment
+from backend.agent.environment import classify_environment
 from backend.agent.state import AgentState
 from backend.config import get_config
 from backend.db.database import database
 from backend.desktop.applications import app_launcher
-from backend.desktop.grounding import GroundingResult, desktop_grounding
+from backend.desktop.grounding import desktop_grounding
 from backend.desktop.models import (
     DesktopAction,
     DesktopActionResult,
@@ -37,10 +36,8 @@ from backend.desktop.uia import uia_manager
 from backend.desktop.verifier import desktop_verifier
 from backend.desktop.windows import window_manager
 from backend.evidence.manager import ExecutionRecord, evidence_manager
-from backend.llm.gateway import OllamaGateway, get_llm_provider
-from backend.llm.parser import ParsedIntent, PlannedAction, TaskPlan, TaskStep
+from backend.llm.gateway import get_llm_provider
 from backend.llm.router import model_router
-from backend.recovery.engine import recovery_engine
 from backend.telemetry.tracer import tracer
 
 logger = logging.getLogger("pilot.agent.desktop_nodes")
@@ -434,8 +431,6 @@ async def _execute_desktop_action(
     from backend.desktop.executor import desktop_executor
 
     at = action.action_type
-    started = time.perf_counter()
-
     try:
         if at == DesktopActionType.LAUNCH_APPLICATION:
             return await app_launcher.launch(action.application or "")
@@ -895,7 +890,6 @@ async def desktop_complete_node(state: AgentState) -> dict:
     if config.enable_memory and final_status != "blocked":
         try:
             from backend.memory.provider import memory_manager
-            intent = state.get("parsed_intent")
             goal_desc = state.get("input_text", "desktop task")
             if final_status == "completed":
                 await memory_manager.store_strategy(

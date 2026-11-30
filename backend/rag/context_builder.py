@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from backend.config import get_config
 from backend.rag.models import RetrievedChunk

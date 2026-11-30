@@ -8,7 +8,7 @@ from typing import Any
 
 from backend.rag.ingestion.chunker import StructureAwareChunker
 from backend.rag.ingestion.loader import DocumentLoader
-from backend.rag.models import DocumentMetadata, KnowledgeChunk
+from backend.rag.models import KnowledgeChunk
 from backend.rag.store import KnowledgeStore, knowledge_store
 
 logger = logging.getLogger("pilot.rag.pipeline")

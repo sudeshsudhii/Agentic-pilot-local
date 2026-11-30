@@ -115,7 +115,7 @@ async def test_1_normal_google_page_continues_normally():
     
     mock_body = AsyncMock()
     mock_body.inner_text.return_value = "Search Images Maps Play YouTube News Gmail Drive"
-    mock_page.locator.return_value = mock_body
+    mock_page.locator = MagicMock(return_value=mock_body)
     mock_page.locator.return_value.count.return_value = 0
 
     is_captcha, reason = await detect_captcha(mock_page)
@@ -150,7 +150,7 @@ async def test_2_captcha_page_detected_as_blocked():
     
     mock_body = AsyncMock()
     mock_body.inner_text.return_value = "Our systems have detected unusual traffic from your computer network. I'm not a robot."
-    mock_page.locator.return_value = mock_body
+    mock_page.locator = MagicMock(return_value=mock_body)
     mock_page.locator.return_value.count.return_value = 1
 
     is_captcha, reason = await detect_captcha(mock_page)
@@ -190,7 +190,7 @@ async def test_3_captcha_detected_never_completed():
     mock_page.title.return_value = "Sorry..."
     mock_body = AsyncMock()
     mock_body.inner_text.return_value = "I'm not a robot"
-    mock_page.locator.return_value = mock_body
+    mock_page.locator = MagicMock(return_value=mock_body)
     mock_page.locator.return_value.count.return_value = 1
 
     with patch("backend.agent.nodes._get_task_page", return_value=mock_page):
@@ -210,7 +210,7 @@ async def test_4_user_clears_captcha_resumes_from_current_step():
     mock_page.title.return_value = "OpenAI - Google Search"
     mock_body = AsyncMock()
     mock_body.inner_text.return_value = "OpenAI: Creating safe AGI that benefits all of humanity"
-    mock_page.locator.return_value = mock_body
+    mock_page.locator = MagicMock(return_value=mock_body)
     mock_page.locator.return_value.count.return_value = 0
 
     mock_context = MagicMock()
@@ -245,7 +245,7 @@ async def test_5_captcha_remains_no_infinite_retry_loop():
     mock_page.title.return_value = "Sorry..."
     mock_body = AsyncMock()
     mock_body.inner_text.return_value = "unusual traffic ... I'm not a robot"
-    mock_page.locator.return_value = mock_body
+    mock_page.locator = MagicMock(return_value=mock_body)
     mock_page.locator.return_value.count.return_value = 1
 
     mock_context = MagicMock()

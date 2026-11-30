@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from starlette.responses import StreamingResponse
 
-from backend.telemetry.broadcaster import broadcaster, ObservatoryEvent
+from backend.telemetry.broadcaster import broadcaster
 
 logger = logging.getLogger("pilot.api.observability")
 router = APIRouter(tags=["observability"])
