@@ -25,6 +25,9 @@ jobs:
         
     - name: Run linting
       run: ruff check backend/
+
+    - name: Run backend unit tests
+      run: PILOT_HEADLESS_BROWSER=true python -m pytest tests --ignore=tests/e2e -m "not live and not integration" -q
       
     - name: Setup Node
       uses: actions/setup-node@v4
@@ -36,6 +39,10 @@ jobs:
     - name: Install frontend dependencies
       working-directory: frontend
       run: npm ci
+
+    - name: Run frontend tests
+      working-directory: frontend
+      run: npm test
       
     - name: Build frontend
       working-directory: frontend

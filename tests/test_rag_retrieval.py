@@ -12,9 +12,13 @@ from backend.rag.store import KnowledgeStore
 
 
 @pytest.fixture
-async def populated_store(tmp_path: Path):
+async def populated_store(tmp_path: Path, local_embedding_function):
     """Fixture providing a temporary store populated with distinct SOP documents."""
-    store = KnowledgeStore(persist_dir=str(tmp_path / "chroma"), collection_name="test_retrieval")
+    store = KnowledgeStore(
+        persist_dir=str(tmp_path / "chroma"),
+        collection_name="test_retrieval",
+        embedding_function=local_embedding_function,
+    )
     pipeline = IngestionPipeline(store=store)
 
     doc_aws = """# AWS Deployment Procedure
@@ -73,9 +77,13 @@ async def test_retrieval_query_cache(populated_store):
     assert res2.chunks[0].chunk_id == res1.chunks[0].chunk_id
 
 
-async def test_retrieval_empty_when_no_matches(tmp_path: Path):
+async def test_retrieval_empty_when_no_matches(tmp_path: Path, local_embedding_function):
     """Verify retriever gracefully handles empty knowledge base without error."""
-    empty_store = KnowledgeStore(persist_dir=str(tmp_path / "empty_chroma"), collection_name="empty")
+    empty_store = KnowledgeStore(
+        persist_dir=str(tmp_path / "empty_chroma"),
+        collection_name="empty",
+        embedding_function=local_embedding_function,
+    )
     retriever = KnowledgeRetriever(store=empty_store)
 
     result = await retriever.retrieve("any arbitrary search query", top_k=5)

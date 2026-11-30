@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,12 @@ class KnowledgeStore:
     reusing ChromaDB persistence infrastructure.
     """
 
-    def __init__(self, collection_name: str | None = None, persist_dir: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        collection_name: str | None = None,
+        persist_dir: Path | str | None = None,
+        embedding_function: Callable[[list[str]], list[list[float]]] | None = None,
+    ) -> None:
         config = get_config()
         self.collection_name = collection_name or config.rag_knowledge_collection
 
@@ -34,7 +40,11 @@ class KnowledgeStore:
 
         self.db_path.mkdir(parents=True, exist_ok=True)
         self.chroma = chromadb.PersistentClient(path=str(self.db_path))
-        self.collection = self.chroma.get_or_create_collection(self.collection_name)
+        self.collection = self.chroma.get_or_create_collection(
+            self.collection_name,
+            metadata={"hnsw:space": "cosine"},
+            embedding_function=embedding_function,
+        )
 
     async def add_chunks(self, chunks: list[KnowledgeChunk]) -> int:
         """Add knowledge chunks to the vector collection."""

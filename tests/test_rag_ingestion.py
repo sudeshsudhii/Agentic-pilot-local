@@ -40,9 +40,13 @@ def test_document_loader_formats(tmp_path: Path):
     assert meta.document_type == "json"
 
 
-async def test_ingestion_pipeline_deduplication(tmp_path: Path):
+async def test_ingestion_pipeline_deduplication(tmp_path: Path, local_embedding_function):
     """Verify IngestionPipeline detects duplicates by hash and avoids redundant indexing."""
-    store = KnowledgeStore(persist_dir=str(tmp_path / "chroma"), collection_name="test_knowledge")
+    store = KnowledgeStore(
+        persist_dir=str(tmp_path / "chroma"),
+        collection_name="test_knowledge",
+        embedding_function=local_embedding_function,
+    )
     pipeline = IngestionPipeline(store=store)
 
     doc_text = """# Operating Procedure
@@ -64,9 +68,13 @@ Step 3: Export the audit log.
     assert await store.count() == initial_count
 
 
-async def test_ingestion_delete_document(tmp_path: Path):
+async def test_ingestion_delete_document(tmp_path: Path, local_embedding_function):
     """Verify removing a document clears all its chunks from the store."""
-    store = KnowledgeStore(persist_dir=str(tmp_path / "chroma"), collection_name="test_del_knowledge")
+    store = KnowledgeStore(
+        persist_dir=str(tmp_path / "chroma"),
+        collection_name="test_del_knowledge",
+        embedding_function=local_embedding_function,
+    )
     pipeline = IngestionPipeline(store=store)
 
     chunks = await pipeline.ingest_text("# Guide\nSome instructions here.", source="doc_to_delete.md")

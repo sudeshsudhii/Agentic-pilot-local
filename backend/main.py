@@ -2,7 +2,6 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-import json
 import logging
 from pathlib import Path
 import sys
@@ -159,7 +158,7 @@ async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONRespons
     """Return structured errors for unexpected API exceptions."""
 
     logger.exception("Unhandled API exception")
-    return JSONResponse(status_code=500, content={"detail": str(exc)})
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
 @app.get("/health", response_model=HealthResponse)

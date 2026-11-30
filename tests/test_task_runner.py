@@ -1,11 +1,12 @@
 """Tests for Pilot's local task runner."""
 
 import asyncio
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from backend.agent.runner import TaskRunner
-from backend.db.database import database, resolve_path
+from backend.db.database import Database, database, resolve_path
 from backend.config import get_config
 
 
@@ -34,12 +35,15 @@ def mock_llm():
     async def mock_complete(self, system, user, schema, image_bytes=None, **kwargs):
         if schema.__name__ == "ParsedIntent":
             if "Twitter" in user:
-                print("DEBUG MOCK: returning Twitter intent")
-                return ParsedIntent(action="post", risk_level="high", site="https://twitter.com", reasoning="Mock reasoning")
-            print("DEBUG MOCK: returning Search intent")
+                return ParsedIntent(
+                    action="post",
+                    content="Hello from Pilot",
+                    risk_level="high",
+                    site="https://twitter.com",
+                    reasoning="Mock reasoning",
+                )
             return ParsedIntent(action="search", risk_level="low", site="https://google.com/search?q=playwright+python", reasoning="Mock reasoning")
         elif schema.__name__ == "PlannedAction":
-            print("DEBUG MOCK: returning PlannedAction complete")
             return PlannedAction(action_type="complete", reasoning="Done")
         elif schema.__name__ == "TaskPlan":
             from backend.llm.parser import TaskPlan, TaskStep
@@ -60,13 +64,13 @@ def mock_llm():
 
 
 @pytest.mark.asyncio
+@pytest.mark.integration
 async def test_low_risk_search_completes(tmp_path) -> None:
     """Low-risk search tasks should complete without approval."""
 
     await database.close()
     database.path = resolve_path(str(tmp_path / "pilot.db"))
     await database.connect()
-    print(f"DEBUG TEST: test_low_risk_search_completes database id: {id(database)} path: {database.path}")
     runner = TaskRunner(database)
     await runner.start()
     try:
@@ -85,7 +89,7 @@ async def test_low_risk_search_completes(tmp_path) -> None:
 
 @pytest.mark.asyncio
 async def test_high_risk_post_waits_for_approval(tmp_path) -> None:
-    """High-risk social posts should pause until approved."""
+    """High-risk plugin actions wait for approval and execute only after approval."""
 
     await database.close()
     database.path = resolve_path(str(tmp_path / "pilot.db"))
@@ -96,10 +100,21 @@ async def test_high_risk_post_waits_for_approval(tmp_path) -> None:
         task_id = await runner.submit("Post this to Twitter: Hello from Pilot")
         task = await wait_for_status(database, task_id, {"waiting_approval"})
         assert task.approval_id is not None
-        await runner.approve(task.approval_id, "approved")
-        completed = await wait_for_status(database, task_id, {"completed"})
+        with (
+            patch(
+                "backend.memory.provider.memory_manager.store_strategy",
+                new=AsyncMock(side_effect=RuntimeError("memory store unavailable")),
+            ),
+            patch(
+                "backend.memory.provider.memory_manager.summarize_task",
+                new=AsyncMock(side_effect=RuntimeError("memory store unavailable")),
+            ),
+        ):
+            await runner.approve(task.approval_id, "approved")
+            completed = await wait_for_status(database, task_id, {"completed"})
         assert completed.result is not None
         assert completed.result["plugin_id"] == "twitter"
+        assert completed.result["success"] is True
     finally:
         await runner.shutdown()
         await database.close()

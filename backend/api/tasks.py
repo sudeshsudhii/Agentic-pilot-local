@@ -7,9 +7,10 @@ import json
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from starlette.responses import StreamingResponse
 
-from backend.api.schemas import BrowserStatusResponse, TaskCreateRequest, TaskCreateResponse, TaskEventResponse, TaskListResponse, TaskResponse
+from backend.api.schemas import TaskCreateRequest, TaskCreateResponse, TaskEventResponse, TaskListResponse, TaskResponse
 from backend.browser.pool import browser_pool
 from backend.db.database import EventRecord, TaskRecord
 from backend.evidence.manager import evidence_manager
@@ -53,9 +54,6 @@ async def pause_task(task_id: str, request: Request) -> TaskResponse:
     await request.app.state.database.add_event(task_id, "paused", "Task execution paused by user")
     task = await request.app.state.database.get_task(task_id)
     return _task_response(task)
-
-
-from pydantic import BaseModel
 
 
 class FallbackRequest(BaseModel):
@@ -123,7 +121,6 @@ async def get_evidence(task_id: str, filename: str) -> FileResponse:
     """Serve screenshot evidence files."""
     
     import os
-    from pathlib import Path
     evidence_dir = evidence_manager._get_task_dir(task_id)
     file_path = evidence_dir / filename
     

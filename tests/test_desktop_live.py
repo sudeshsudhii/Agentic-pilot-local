@@ -8,6 +8,7 @@ from scripts.run_live_desktop_test import LiveDesktopTestRunner, PROJECT_ROOT
 
 
 @pytest.mark.asyncio
+@pytest.mark.live
 async def test_live_desktop_automation_execution():
     """Execute live desktop automation scenario on Windows and assert success."""
     runner = LiveDesktopTestRunner()
@@ -22,6 +23,7 @@ async def test_live_desktop_automation_execution():
         assert step["status"] == "PASS", f"Step {step['name']} did not pass: {step['details']}"
 
 
+@pytest.mark.live
 def test_stored_test_data_files_exist_and_valid():
     """Verify that the stored test data artifacts exist, are non-empty, and follow schemas."""
     data_dir = PROJECT_ROOT / "tests" / "data" / "live_test_runs" / "latest"

@@ -10,7 +10,7 @@ that five-letter word, including an encyclopedia article titled
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -23,7 +23,7 @@ def _mock_page(url: str, title: str, body_text: str = "", selector_count: int = 
     page.title.return_value = title
     body = AsyncMock()
     body.inner_text.return_value = body_text
-    page.locator.return_value = body
+    page.locator = MagicMock(return_value=body)
     page.locator.return_value.count.return_value = selector_count
     return page
 

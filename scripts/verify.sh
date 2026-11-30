@@ -16,9 +16,9 @@ section() { printf '\n\033[1;36m=== %s ===\033[0m\n' "$1"; }
 ok()      { printf '\033[1;32m[OK]\033[0m %s\n' "$1"; }
 bad()     { printf '\033[1;31m[FAIL]\033[0m %s\n' "$1"; FAIL=1; }
 
-section "Backend: pytest (mocked, excludes tests/e2e)"
+section "Backend: pytest (mocked, excludes live and integration tests)"
 # pytest must run with the project root as cwd so `backend.*` imports resolve.
-if (cd "$ROOT" && PILOT_HEADLESS_BROWSER=true python -m pytest tests --ignore=tests/e2e -q); then
+if (cd "$ROOT" && PILOT_HEADLESS_BROWSER=true python -m pytest tests --ignore=tests/e2e -m "not live and not integration" -q); then
   ok "backend pytest"
 else
   bad "backend pytest"

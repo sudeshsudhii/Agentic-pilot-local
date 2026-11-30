@@ -150,7 +150,7 @@ class DOMExtractor:
         """Extract visible buttons, links, form controls, and basic metadata."""
 
         return await page.evaluate(
-            """
+            r"""
             () => {
               function getCssSelector(el) {
                   if (el.id) return `#${el.id}`;

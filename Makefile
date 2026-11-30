@@ -13,13 +13,13 @@ eval:
 	python main.py --eval
 
 test-unit:
-	pytest tests/ -v --ignore=tests/integration
+	pytest tests/ -v --ignore=tests/e2e -m "not live and not integration"
 
 test-integration:
-	INTEGRATION_TESTS=1 pytest tests/integration/ -v -s
+	INTEGRATION_TESTS=1 pytest tests/ -v -s -m integration
 
 test-all:
-	pytest tests/ -v
+	pytest tests/ -v --ignore=tests/e2e -m "not live"
 
 lint:
 	ruff check backend/

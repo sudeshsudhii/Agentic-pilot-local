@@ -12,7 +12,7 @@ import logging
 import time
 from datetime import UTC, datetime
 
-from backend.desktop.models import DesktopElement, DesktopObservation, WindowInfo
+from backend.desktop.models import DesktopElement, DesktopObservation
 from backend.desktop.uia import uia_manager
 
 logger = logging.getLogger("pilot.desktop.observer")

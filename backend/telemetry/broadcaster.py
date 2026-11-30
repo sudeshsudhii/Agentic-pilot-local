@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
-import json
 import logging
 import re
 from typing import Any
@@ -59,23 +58,23 @@ class ObservabilityBroadcaster:
     """Manages real-time pub-sub distribution of agent execution events."""
 
     def __init__(self) -> None:
-        self._subscribers: set[asyncio.Queue[ObservabilityEvent]] = set()
-        self._history: list[ObservabilityEvent] = []
+        self._subscribers: set[asyncio.Queue[ObservatoryEvent]] = set()
+        self._history: list[ObservatoryEvent] = []
         self._max_history = 500
 
-    def subscribe(self) -> asyncio.Queue[ObservabilityEvent]:
+    def subscribe(self) -> asyncio.Queue[ObservatoryEvent]:
         """Subscribe a new WebSocket or SSE stream queue."""
-        queue: asyncio.Queue[ObservabilityEvent] = asyncio.Queue(maxsize=1000)
+        queue: asyncio.Queue[ObservatoryEvent] = asyncio.Queue(maxsize=1000)
         self._subscribers.add(queue)
         logger.debug("Observability subscriber added (total: %d)", len(self._subscribers))
         return queue
 
-    def unsubscribe(self, queue: asyncio.Queue[ObservabilityEvent]) -> None:
+    def unsubscribe(self, queue: asyncio.Queue[ObservatoryEvent]) -> None:
         """Unsubscribe an active stream queue."""
         self._subscribers.discard(queue)
         logger.debug("Observability subscriber removed (total: %d)", len(self._subscribers))
 
-    def get_recent_events(self, task_id: str | None = None, limit: int = 100) -> list[ObservabilityEvent]:
+    def get_recent_events(self, task_id: str | None = None, limit: int = 100) -> list[ObservatoryEvent]:
         """Return buffered recent events, optionally filtered by task_id."""
         if task_id:
             filtered = [e for e in self._history if e.task_id == task_id or e.run_id == task_id]

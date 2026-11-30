@@ -30,6 +30,22 @@ from backend.verification.manager import verification_manager
 from backend.vision.fallback import VisionFallback, VisionUnavailableError
 
 
+def make_mock_page():
+    """Make Playwright's synchronous locator API and async page calls explicit."""
+    page = MagicMock()
+    locator = MagicMock()
+    locator.inner_text = AsyncMock(return_value="")
+    locator.input_value = AsyncMock(return_value="")
+    locator.count = AsyncMock(return_value=0)
+    locator.is_visible = AsyncMock(return_value=True)
+    page.locator = MagicMock(return_value=locator)
+    page.title = AsyncMock(return_value="")
+    page.content = AsyncMock(return_value="")
+    page.evaluate = AsyncMock(return_value="")
+    page.is_closed = MagicMock(return_value=False)
+    return page
+
+
 @pytest.fixture(autouse=True)
 async def setup_test_db(tmp_path):
     """Provide an isolated test database for event logging."""
@@ -108,7 +124,7 @@ def make_test_state(**kwargs) -> dict:
 @pytest.mark.asyncio
 async def test_opening_google_does_not_prematurely_complete_task():
     """Reaching Google home page must NOT complete a multi-step task requesting search/extraction."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://www.google.com/"
     mock_page.title = AsyncMock(return_value="Google")
     mock_page.content = AsyncMock(return_value="<html><title>Google</title><body><input name='q'></body></html>")
@@ -156,7 +172,7 @@ async def test_opening_google_does_not_prematurely_complete_task():
 @pytest.mark.asyncio
 async def test_google_search_action_executes_and_continues():
     """Typing search query and pressing Enter executes successfully and advances to next step."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://www.google.com/search?q=SRM+Institute+of+Science+and+Technology+Kattankulathur"
     mock_page.title = AsyncMock(return_value="SRM Search Results")
     mock_page.content = AsyncMock(return_value="<html><title>SRM Search Results</title></html>")
@@ -185,7 +201,7 @@ async def test_google_search_action_executes_and_continues():
 @pytest.mark.asyncio
 async def test_multistep_navigation_sequence():
     """Multi-step navigation executes actions sequentially and records all actions."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://www.srmist.edu.in/"
     mock_page.title = AsyncMock(return_value="SRM Institute")
 
@@ -245,7 +261,8 @@ async def test_vision_unavailable_fails_explicitly():
 
     # State machine must transition to failed with VISION_UNAVAILABLE
     state = make_test_state(error="VISION_UNAVAILABLE")
-    res = await verify_node(state)
+    with patch("backend.agent.nodes._get_task_page", side_effect=AssertionError("browser should not be required")):
+        res = await verify_node(state)
     assert res.get("status") == "failed"
     assert res.get("error") == "VISION_UNAVAILABLE"
     assert res.get("vision_status") == "Unavailable"
@@ -259,7 +276,7 @@ async def test_vision_unavailable_fails_explicitly():
 @pytest.mark.asyncio
 async def test_action_succeeds_but_task_remains_executing():
     """A successful browser action on step 2 of a 4-step task leaves the task in 'running' state."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://www.google.com/search?q=SRM"
 
     state = make_test_state(
@@ -284,7 +301,7 @@ async def test_action_succeeds_but_task_remains_executing():
 @pytest.mark.asyncio
 async def test_all_task_requirements_satisfied_completes_task():
     """When all planned steps are done and extracted information is present, task becomes completed."""
-    mock_page = AsyncMock()
+    mock_page = make_mock_page()
     mock_page.url = "https://www.srmist.edu.in/"
     mock_page.title = AsyncMock(return_value="SRM Kattankulathur Campus")
     mock_page.content = AsyncMock(return_value="<html><title>SRM Kattankulathur Campus</title><body>Campus area 250+ acres, 50,000+ students, 3,200 faculty.</body></html>")
@@ -340,7 +357,8 @@ async def test_action_failure_never_marks_completed():
         retry_count=0,
         error="Target element not found: search_input",
     )
-    res_retry = await verify_node(state_retry)
+    with patch("backend.agent.nodes._get_task_page", side_effect=AssertionError("browser should not be required")):
+        res_retry = await verify_node(state_retry)
     assert res_retry.get("status") == "running"
     assert res_retry.get("retry_count") == 1
     assert res_retry.get("result") is None
@@ -350,7 +368,8 @@ async def test_action_failure_never_marks_completed():
         retry_count=3,
         error="Target element not found: search_input",
     )
-    res_failed = await verify_node(state_failed)
+    with patch("backend.agent.nodes._get_task_page", side_effect=AssertionError("browser should not be required")):
+        res_failed = await verify_node(state_failed)
     assert res_failed.get("status") == "failed"
     assert "Max retries exceeded" in res_failed.get("error", "")
     assert res_failed.get("result") is None

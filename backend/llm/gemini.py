@@ -187,7 +187,7 @@ class GeminiGateway(BaseLLMProvider):
 
                 return content
 
-            except TimeoutError as exc:
+            except TimeoutError:
                 duration_ms = int((time.perf_counter() - started) * 1000)
                 last_error = GeminiTimeoutError(
                     f"Gemini API request timed out after {self.config.gemini_timeout_seconds}s"

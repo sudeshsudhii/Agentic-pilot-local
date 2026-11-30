@@ -43,7 +43,7 @@ class ActionExecutor:
             
             # Hard verification: Verify URL loaded
             if initial_url == page.url and initial_url != "about:blank":
-                if not "google.com" in url:  # Let's not be too rigid if the user navigates to the same page, but generally we want it to work. Wait, let's just check response.
+                if "google.com" not in url:  # Let's not be too rigid if the user navigates to the same page, but generally we want it to work. Wait, let's just check response.
                     pass
             # A better verification is to check if we hit a browser error page
             if page.url.startswith("chrome-error://"):

@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from backend.config import get_config
-from backend.llm.registry import ModelCapability, ModelMetadata, ModelRegistry, model_registry
+from backend.llm.registry import ModelCapability, ModelRegistry, model_registry
 
 logger = logging.getLogger("pilot.llm.router")
 

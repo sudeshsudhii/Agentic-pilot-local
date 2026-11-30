@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import time
@@ -11,10 +10,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from backend.config import PilotConfig, get_config
-from backend.db.database import database, resolve_path
+from backend.config import get_config
+from backend.db.database import resolve_path
 from backend.experiment.config import ABLATION_PRESETS, ExperimentConfig, STANDARD_BENCHMARK_TASKS
-from backend.telemetry.tracer import tracer
 
 logger = logging.getLogger("pilot.experiment.runner")
 
